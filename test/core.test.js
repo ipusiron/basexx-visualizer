@@ -156,6 +156,12 @@ test('16進の入力は空白・改行・コロンで区切ってよい。奇数
   assert.equal(C.toHex(hex('00ff10')), '00 FF 10');
 });
 
+test('デコードしたバイト列がU+FEFFで始まるときも元の文字列を保つ', () => {
+  const text = '\ufeffA';
+  assert.equal(C.readUtf8(C.decodeBase64('77u/QQ==').bytes), text);
+  assert.equal(C.readUtf8(u('\ufeff')), '\ufeff');
+});
+
 test('UTF-8 として読めないもの、制御文字を含むものは文字列にしない（タブ・改行は可）', () => {
   assert.equal(C.readUtf8(u('こんにちは')), 'こんにちは');
   assert.equal(C.readUtf8(hex('deadbeef')), null);

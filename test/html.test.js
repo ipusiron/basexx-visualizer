@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { read, load, core } from './load.js';
 
 const html = read('index.html');
@@ -141,4 +142,46 @@ test('例のボタンの文字列は読める（エンコードの16進の例は
   for (const v of dec) assert.ok(C.decodeAll(v).some((r) => r.ok), v);
   assert.equal(C.readUtf8(C.decodeBase58('2NEpo7TZRRrLZSi2U').bytes), 'Hello World!');
   assert.equal(C.readUtf8(C.decodeBase91('TPwJh>A').bytes), 'hello');
+});
+
+test('コピーの通知は最後の操作に限定し、入力変更後に古い通知を表示しない', async () => {
+  const element = () => ({
+    value: '', textContent: '', classList: { toggle() {} }, append() {}, replaceChildren() {}, setAttribute() {},
+    addEventListener(type, callback) { this[type] = callback; }
+  });
+  const fields = Object.fromEntries([...ids].map((id) => [id, element()]));
+  const buttons = C.KINDS.map((copy) => Object.assign(fields['copy-' + copy], { dataset: { copy } }));
+  const pending = [];
+  const clipboard = { writeText: (text) => new Promise((resolve, reject) => pending.push({ text, resolve, reject })) };
+  fields['enc-input'].value = 'ABC';
+  vm.runInNewContext(read('script.js'), {
+    document: {
+      getElementById: (id) => fields[id], createElement: element, createDocumentFragment: element,
+      querySelectorAll: (selector) => selector === '[data-copy]' ? buttons : [], querySelector: () => ({ value: 'zero' })
+    },
+    navigator: { clipboard }, BaseXXCore: C, BaseXXExtras: load('js/basexx-extras.js').BaseXXExtras,
+    BaseXXMessages: { t: (key, vars) => t(key, vars, 'ja') },
+    BaseXXI18n: { lang: 'ja', init() {}, applyStaticText() {} }, BaseXXTheme: { refresh() {} }
+  });
+  const status = fields['copy-status'];
+  const first = fields['copy-base64'].click();
+  const second = fields['copy-base32'].click();
+  pending[1].resolve();
+  await second;
+  assert.match(status.textContent, /Base32/);
+  pending[0].reject();
+  await first;
+  assert.match(status.textContent, /Base32/);
+  const third = fields['copy-base64'].click();
+  assert.equal(pending[2].text, 'QUJD');
+  fields['enc-input'].value = 'XYZ';
+  fields['enc-input'].input();
+  assert.equal(status.textContent, '');
+  pending[2].resolve();
+  await third;
+  assert.equal(status.textContent, '');
+  const last = fields['copy-base64'].click();
+  pending[3].reject();
+  await last;
+  assert.equal(status.textContent, t('enc.copyFailed', {}, 'ja'));
 });
