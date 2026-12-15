@@ -43,6 +43,7 @@
   const tabs = [...document.querySelectorAll('.tab-btn')];
 
   function selectTab(tab, focus) {
+    if (tab.id !== 'tab-convert') clearCopyStatus();
     for (const b of tabs) {
       const on = b === tab;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -93,6 +94,13 @@
   // ===== 変換: エンコード（4つの方式を並べる） =====
   const encInput = $('enc-input');
   const encText = {};
+  let copyRequest = 0;
+
+  // 編集・タブ移動・再コピー後は、前のコピーが完了しても通知しない。
+  function clearCopyStatus() {
+    copyRequest++;
+    $('copy-status').textContent = '';
+  }
 
   // 入力を読んでバイト列にする。読めなければ文言を返す
   function readEncInput() {
@@ -109,6 +117,7 @@
   }
 
   function renderEncode() {
+    clearCopyStatus();
     const r = readEncInput();
     const status = $('enc-status');
     status.classList.toggle('error', !r.ok);
@@ -142,12 +151,14 @@
   for (const b of document.querySelectorAll('[data-copy]')) {
     b.addEventListener('click', async () => {
       const k = b.dataset.copy;
+      clearCopyStatus();
+      const request = copyRequest;
       try {
         if (!navigator.clipboard) throw new Error('clipboard');
         await navigator.clipboard.writeText(encText[k]);
-        $('copy-status').textContent = t('enc.copied', { name: NAMES[k] });
+        if (request === copyRequest) $('copy-status').textContent = t('enc.copied', { name: NAMES[k] });
       } catch {
-        $('copy-status').textContent = t('enc.copyFailed');
+        if (request === copyRequest) $('copy-status').textContent = t('enc.copyFailed');
       }
     });
   }

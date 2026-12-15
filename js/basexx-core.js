@@ -278,7 +278,8 @@
   // UTF-8 として正しく、制御文字を含まなければ文字列、そうでなければ null
   function readUtf8(bytes) {
     try {
-      const s = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      // 入力したバイト列の先頭にある U+FEFF も、文字として表示用に残す。
+      const s = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       return [...s].some(isControl) ? null : s;
     } catch {
       return null;
